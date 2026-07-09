@@ -1,0 +1,54 @@
+{
+  "name": "kurwochwyt",
+  "version": "0.1.0",
+  "description": "Kurwochwyt — realtime offline swearing detector. Listens to the mic and reacts ominously when you swear. Cosmic VST-style UI.",
+  "main": "main.js",
+  "author": "doctorspider42",
+  "license": "MIT",
+  "scripts": {
+    "build:renderer": "node build.js",
+    "start": "npm run build:renderer && electron .",
+    "dev": "node build.js --watch",
+    "fix-7za": "powershell -ExecutionPolicy Bypass -File scripts/fix-7za.ps1",
+    "icon": "node scripts/make-icon.js",
+    "dist": "npm run icon && npm run build:renderer && electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.doctorspider42.kurwochwyt",
+    "productName": "Kurwochwyt",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/index.html",
+      "src/styles.css",
+      "dist/**/*",
+      "model/**/*",
+      "build/icon.png",
+      "!node_modules/**/*"
+    ],
+    "asarUnpack": [
+      "model/**/*"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "Kurwochwyt-portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0",
+    "esbuild": "^0.24.0",
+    "png-to-ico": "^3.0.1",
+    "sharp": "^0.35.1"
+  },
+  "dependencies": {
+    "three": "^0.169.0",
+    "vosk-browser": "^0.0.8"
+  }
+}

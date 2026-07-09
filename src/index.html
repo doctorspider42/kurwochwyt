@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kurwochwyt</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Cosmic background (WebGL) + fireworks overlay (2D) -->
+  <canvas id="cosmos"></canvas>
+  <canvas id="fx"></canvas>
+
+  <!-- Giant glitch word shown on detection -->
+  <div id="hit" class="hit" aria-hidden="true">
+    <span id="hit-word">KURWA</span>
+  </div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img class="logo-img" src="../build/icon.png" alt="Kurwochwyt" />
+        <div>
+          <h1>KURWOCHWYT</h1>
+          <p class="tag">offline · vosk · realtime profanity radar</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="status">
+          <span id="status-dot" class="dot"></span>
+          <span id="status-text">Inicjalizacja…</span>
+        </div>
+        <button id="open-settings" class="icon-btn" title="Ustawienia">⚙</button>
+      </div>
+    </header>
+
+    <main class="vst">
+      <!-- LEFT: level dial + counter -->
+      <section class="panel col-left">
+        <h2 class="panel-title">POZIOM</h2>
+        <canvas id="dial" width="240" height="240"></canvas>
+        <label class="ctl gain-main">
+          <span>Wzmocnienie mikrofonu (gain)</span>
+          <input type="range" id="mic-gain" min="0" max="4" step="0.05" value="1" />
+          <output id="mic-gain-out">1.0×</output>
+        </label>
+        <label class="check mic-agc-row"><input type="checkbox" id="mic-agc" checked /> Auto-gain (AGC)</label>
+        <div class="counter">
+          <span class="counter-num" id="count">0</span>
+          <span class="counter-label">ŚWIĘTOŚCI ZBEZCZESZCZONYCH</span>
+        </div>
+        <div class="since">
+          <span class="since-label">CZYSTO OD</span>
+          <span class="since-time" id="since-last">00:00</span>
+        </div>
+        <div class="register">
+          <span class="register-label">POZIOM ROZMOWY (CAŁA SESJA)</span>
+          <span class="register-tier" id="register-tier">WYSOKI</span>
+          <div class="register-bar"><span id="register-fill"></span></div>
+          <span class="register-rate"><span id="register-pct">0,0</span>% przekleństw · <span id="register-ukurw">0</span> µkurw/słowo</span>
+          <span class="register-count"><span id="register-swears">0</span> / <span id="register-total">0</span> słów</span>
+        </div>
+        <div class="last-hit">
+          ostatnio: <span id="last-word">—</span>
+        </div>
+        <div class="rejected">
+          odrzucone: <span id="rejected-word">—</span>
+        </div>
+      </section>
+
+      <!-- CENTER: spectrum + scope + transcript -->
+      <section class="panel col-center">
+        <h2 class="panel-title">ANALIZA WIDMOWA</h2>
+        <canvas id="spectrum" class="scope-canvas"></canvas>
+        <h2 class="panel-title">OSCYLOSKOP</h2>
+        <canvas id="scope" class="scope-canvas small"></canvas>
+        <div class="transcript">
+          <span class="transcript-label">nasłuch:</span>
+          <span id="partial">—</span>
+        </div>
+      </section>
+
+      <!-- RIGHT: controls -->
+      <section class="panel col-right">
+        <h2 class="panel-title">STEROWANIE</h2>
+        <button id="toggle" class="big-btn">▶ START NASŁUCHU</button>
+
+        <label class="check"><input type="checkbox" id="instant" checked /> ⚡ Reaguj natychmiast (nie czekaj na koniec zdania)</label>
+
+        <label class="ctl">
+          <span>Siła dopasowania (próg pewności — tryb dokładny)</span>
+          <input type="range" id="threshold" min="0" max="1" step="0.01" value="0.5" />
+          <output id="threshold-out">50%</output>
+        </label>
+
+        <label class="ctl">
+          <span>Odstęp między trafieniami (cooldown)</span>
+          <input type="range" id="cooldown" min="200" max="2000" step="50" value="700" />
+          <output id="cooldown-out">700 ms</output>
+        </label>
+
+        <label class="ctl">
+          <span>Głośność brzęku</span>
+          <input type="range" id="volume" min="0" max="1" step="0.01" value="0.9" />
+          <output id="volume-out">90%</output>
+        </label>
+
+        <button id="test" class="ghost-btn">🔊 Testuj brzęk + fajerwerki</button>
+
+        <label class="ctl words">
+          <span id="triggers-label">Rdzenie-wyzwalacze (po przecinku)</span>
+          <textarea id="triggers" rows="4"></textarea>
+        </label>
+        <button id="apply-triggers" class="ghost-btn">Zastosuj</button>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span id="boot-msg">Ładowanie modelu offline (~50&nbsp;MB)…</span>
+    </footer>
+  </div>
+
+  <!-- Settings modal -->
+  <div id="settings" class="modal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>⚙ USTAWIENIA AUDIO</h2>
+        <button id="close-settings" class="icon-btn" title="Zamknij">✕</button>
+      </div>
+
+      <label class="ctl">
+        <span>Źródło dźwięku (mikrofon)</span>
+        <div class="row">
+          <select id="set-device"></select>
+          <button id="refresh-devices" class="ghost-btn small" title="Odśwież listę">⟳</button>
+        </div>
+      </label>
+
+      <div class="ctl">
+        <span>Filtry mikrofonu</span>
+        <label class="check"><input type="checkbox" id="set-ns" /> Redukcja szumu (może gubić mowę)</label>
+        <label class="check"><input type="checkbox" id="set-ec" /> Echo cancellation</label>
+        <span class="hint" style="margin-top:4px">Auto-gain (AGC) przeniesiony na ekran główny, pod poziom.</span>
+      </div>
+
+      <p class="hint">Zmiana źródła lub filtrów restartuje nasłuch automatycznie. Wzmocnienie działa na żywo.</p>
+    </div>
+  </div>
+
+  <script type="module" src="../dist/renderer.js"></script>
+</body>
+</html>
