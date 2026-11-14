@@ -11,7 +11,7 @@ const opts = {
   bundle: true,
   format: 'esm',
   platform: 'browser',
-  target: 'chrome120',
+  target: 'chrome156',
   outfile: path.join(__dirname, 'dist', 'renderer.js'),
   sourcemap: true,
   logLevel: 'info',

@@ -30,6 +30,7 @@
           <span id="status-dot" class="dot"></span>
           <span id="status-text">Inicjalizacja…</span>
         </div>
+        <button id="open-hue" class="icon-btn hue-btn" title="Philips Hue">💡<span id="hue-led" class="hue-led"></span></button>
         <button id="open-settings" class="icon-btn" title="Ustawienia">⚙</button>
       </div>
     </header>
@@ -144,6 +145,60 @@
       </div>
 
       <p class="hint">Zmiana źródła lub filtrów restartuje nasłuch automatycznie. Wzmocnienie działa na żywo.</p>
+    </div>
+  </div>
+
+  <!-- Philips Hue modal -->
+  <div id="hue" class="modal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>💡 PHILIPS HUE</h2>
+        <button id="close-hue" class="icon-btn" title="Zamknij">✕</button>
+      </div>
+
+      <div class="hue-connect">
+        <div class="row">
+          <button id="hue-pair" class="big-btn hue-pair-btn">🔗 POŁĄCZ Z HUE</button>
+          <button id="hue-unpair" class="ghost-btn auto" title="Zapomnij ten mostek">✕ Rozłącz</button>
+        </div>
+        <div id="hue-press" class="hue-press" hidden>
+          <span class="hue-press-icon">◉</span>
+          <span>Naciśnij <b>okrągły przycisk</b> na mostku Hue</span>
+          <span id="hue-countdown" class="hue-countdown">30</span>
+        </div>
+        <span id="hue-status" class="hint">Kliknij, a potem naciśnij przycisk na mostku. Apka sama znajdzie mostek w sieci.</span>
+        <details id="hue-manual" class="hue-manual">
+          <summary>Nie znajduje mostka?</summary>
+          <div class="row">
+            <input type="text" id="hue-ip" class="text-in" placeholder="IP mostka, np. 192.168.1.23" spellcheck="false" />
+            <button id="hue-pair-ip" class="ghost-btn auto">Połącz</button>
+          </div>
+          <span class="hint">IP znajdziesz w aplikacji Hue → Ustawienia → Mostki Hue → ⓘ.</span>
+        </details>
+      </div>
+
+      <label class="check"><input type="checkbox" id="hue-enabled" /> 🚨 Mrugaj światłami na czerwono przy każdym przekleństwie</label>
+
+      <div class="ctl">
+        <span>Światła do mrugania <button id="hue-refresh" class="link-btn" title="Odśwież listę">⟳ odśwież</button></span>
+        <div id="hue-lights" class="hue-lights"><span class="hint">Sparuj mostek, żeby zobaczyć światła.</span></div>
+      </div>
+
+      <label class="ctl">
+        <span>Liczba mrugnięć</span>
+        <input type="range" id="hue-flashes" min="1" max="12" step="1" value="4" />
+        <output id="hue-flashes-out">4×</output>
+      </label>
+
+      <label class="ctl">
+        <span>Czas całego mrugania</span>
+        <input type="range" id="hue-duration" min="500" max="10000" step="100" value="2500" />
+        <output id="hue-duration-out">2,5 s</output>
+      </label>
+      <span id="hue-pace" class="hint">Pulsy przyspieszają jak alarm, przy kilku lampach grają w kontrfazie, a na koniec wszystkie razem walą czerwienią i płynnie wracają do swojego stanu.</span>
+
+      <button id="hue-test" class="ghost-btn">🚨 Testuj mruganie</button>
+      <p class="hint">Po mruganiu każde światło wraca dokładnie do swojego stanu (on/off, jasność, kolor / temperatura barwy). Mostek jest wykrywany i sterowany lokalnie w Twojej sieci — bez chmury i bez konta Hue.</p>
     </div>
   </div>
 

@@ -4,6 +4,7 @@ import { Buzzer } from './buzz.js';
 import { Cosmos } from './visuals/cosmos.js';
 import { Fireworks } from './visuals/fireworks.js';
 import { Meters } from './visuals/meters.js';
+import { HueUI } from './hue-ui.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -64,6 +65,7 @@ const eachDetector = (fn) => detectors.forEach(fn);
 
 const audio = new AudioCapture();
 const buzzer = new Buzzer();
+const hue = new HueUI();
 const meters = new Meters($('spectrum'), $('scope'), () => audio.analyser);
 
 let swearCount = 0;
@@ -130,6 +132,7 @@ function reactToSwear(word, conf) {
     word + (typeof conf === 'number' ? ` (${Math.round(conf * 100)}%)` : '');
 
   buzzer.buzz();
+  hue.onSwear();                      // 🚨 real-world red alert (if armed)
   cosmos.shockwave();
   fireworks.blast();
 

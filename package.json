@@ -11,7 +11,8 @@
     "dev": "node build.js --watch",
     "fix-7za": "powershell -ExecutionPolicy Bypass -File scripts/fix-7za.ps1",
     "icon": "node scripts/make-icon.js",
-    "dist": "npm run icon && npm run build:renderer && electron-builder --win portable"
+    "dist": "npm run icon && npm run build:renderer && electron-builder --win portable",
+    "test": "node --test test/"
   },
   "build": {
     "appId": "com.doctorspider42.kurwochwyt",
@@ -22,6 +23,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "src/main/**/*",
       "src/index.html",
       "src/styles.css",
       "dist/**/*",
@@ -41,14 +43,21 @@
     }
   },
   "devDependencies": {
-    "electron": "^33.0.0",
-    "electron-builder": "^25.0.0",
-    "esbuild": "^0.24.0",
-    "png-to-ico": "^3.0.1",
-    "sharp": "^0.35.1"
+    "electron": "^45.3.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "png-to-ico": "^3.0.2",
+    "sharp": "^0.35.5"
   },
   "dependencies": {
-    "three": "^0.169.0",
+    "three": "^0.187.0",
     "vosk-browser": "^0.0.8"
+  },
+  "engines": {
+    "node": ">=26.13.0"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "electron-winstaller": false
   }
 }

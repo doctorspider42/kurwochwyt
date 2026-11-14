@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { HueController } = require('./src/main/hue');
 
 // Resolve a resource path that works both in dev and inside a packaged (asar) build.
 function resourcePath(...parts) {
@@ -33,11 +34,11 @@ function createWindow() {
   }
 
   // Forward renderer console + failures to the main stdout (handy for debugging
-  // a packaged/headless run). Levels: 0=log 1=warning 2=error.
+  // a packaged/headless run). Electron 35+ passes a single details object.
   if (process.env.SD_LOG) {
-    win.webContents.on('console-message', (_e, level, message, line, source) => {
-      const tag = ['LOG', 'WARN', 'ERR'][level] || 'LOG';
-      console.log(`[renderer:${tag}] ${message} (${source}:${line})`);
+    win.webContents.on('console-message', ({ level, message, lineNumber, sourceId }) => {
+      const tag = { warning: 'WARN', error: 'ERR', debug: 'DBG' }[level] || 'LOG';
+      console.log(`[renderer:${tag}] ${message} (${sourceId}:${lineNumber})`);
     });
     win.webContents.on('render-process-gone', (_e, details) => {
       console.log('[render-process-gone]', JSON.stringify(details));
@@ -62,7 +63,29 @@ ipcMain.handle('read-model', async () => {
   return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
 });
 
+// ---------- Philips Hue ----------
+// All bridge traffic lives in the main process: the renderer stays sandboxed
+// (no CSP/CORS relaxing) and only gets a narrow IPC surface.
+let hue;
+// Errors are returned as data, not thrown — keeps the code + a clean message
+// across the IPC boundary.
+const hueCall = (fn) => async (_e, ...args) => {
+  try {
+    return { ok: true, data: await fn(...args) };
+  } catch (err) {
+    return { ok: false, error: err.message, code: err.code || 'error' };
+  }
+};
+ipcMain.handle('hue:get-config', hueCall(() => hue.getConfig()));
+ipcMain.handle('hue:set-config', hueCall((patch) => hue.setConfig(patch)));
+ipcMain.handle('hue:discover', hueCall((opts) => hue.discover(opts)));
+ipcMain.handle('hue:pair', hueCall(() => hue.pair()));
+ipcMain.handle('hue:unpair', hueCall(() => hue.unpair()));
+ipcMain.handle('hue:lights', hueCall(() => hue.listLights()));
+ipcMain.handle('hue:flash', hueCall((opts) => hue.flash(opts)));
+
 app.whenReady().then(() => {
+  hue = new HueController({ configPath: path.join(app.getPath('userData'), 'hue.json') });
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

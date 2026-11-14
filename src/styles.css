@@ -387,3 +387,63 @@ input[type="range"]::-webkit-slider-thumb {
   60% { transform: translate(-5px, 5px); }
   80% { transform: translate(6px, -3px); }
 }
+
+/* ---------- Philips Hue ---------- */
+.hue-btn { position: relative; }
+.hue-led {
+  position: absolute; right: 5px; bottom: 5px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--muted); opacity: 0.6;
+}
+.hue-led.paired  { background: var(--neon); opacity: 1; }
+.hue-led.armed   { background: var(--danger); opacity: 1; box-shadow: 0 0 8px var(--danger); }
+.hue-led.blink   { animation: hueblink 0.3s 4 alternate; }
+@keyframes hueblink { from { background: var(--danger); } to { background: #fff; } }
+.modal-card { max-height: 92vh; overflow-y: auto; }
+.text-in {
+  flex: 1;
+  background: rgba(0,0,0,0.35);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 9px 10px;
+  font-family: 'Consolas', monospace;
+  font-size: 13px;
+  user-select: text;
+}
+.text-in:focus { outline: none; border-color: var(--neon2); }
+.ghost-btn.auto { width: auto; flex: 0 0 auto; white-space: nowrap; padding: 9px 14px; }
+.modal .row .ghost-btn:not(.auto) { flex: 1; }
+.link-btn {
+  background: none; border: none; color: var(--neon2);
+  font-size: 11px; cursor: pointer; margin-left: 6px; letter-spacing: 1px;
+}
+.hue-lights {
+  display: flex; flex-direction: column; gap: 6px;
+  max-height: 160px; overflow-y: auto;
+  padding: 10px; border-radius: 10px;
+  background: rgba(0,0,0,0.25);
+  border: 1px solid var(--panel-border);
+}
+.hue-lights .check .meta { color: var(--muted); font-size: 11px; margin-left: auto; }
+.hue-lights .check.off { opacity: 0.45; }
+#hue-status.ok { color: var(--neon2); }
+#hue-status.err { color: var(--danger); }
+#hue-status.wait { color: #ffd23c; }
+.hue-connect { display: flex; flex-direction: column; gap: 10px; }
+.hue-pair-btn { flex: 1; }
+.hue-pair-btn.paired { border-color: var(--neon); }
+.hue-press {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: 12px;
+  border: 1px solid #ffd23c; color: var(--text); font-size: 14px;
+  background: rgba(255, 210, 60, 0.08);
+}
+.hue-press[hidden] { display: none; }
+.hue-press-icon { font-size: 26px; color: #ffd23c; animation: huepress 1.1s ease-in-out infinite; }
+@keyframes huepress { 0%,100% { transform: scale(1); text-shadow: 0 0 4px #ffd23c; } 50% { transform: scale(1.25); text-shadow: 0 0 18px #ffd23c; } }
+.hue-countdown { margin-left: auto; font-weight: 700; color: #ffd23c; font-variant-numeric: tabular-nums; }
+.hue-manual summary { font-size: 12px; color: var(--muted); cursor: pointer; letter-spacing: 0.5px; }
+.hue-manual[open] { display: flex; flex-direction: column; gap: 8px; }
+.hue-manual .row { margin-top: 8px; }
+#hue-pace.err { color: #ffd23c; }
