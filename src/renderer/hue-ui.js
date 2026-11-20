@@ -1,9 +1,24 @@
+import { formatNumber, isEnglish, t } from './i18n.js';
+
 // Philips Hue settings modal + the "flash on swear" hook.
 // All bridge IO happens in the main process (window.sd.hue → IPC); this module
 // only drives the UI and forwards swear events.
 
 const PAIR_TIMEOUT_MS = 30_000;
 const PAIR_POLL_MS = 1_500;
+
+const hueErrors = {
+  'no-bridge': 'hueNotFound',
+  'not-found': 'hueNotFound',
+  unreachable: 'hueUnreachable',
+  unauthorized: 'hueUnauthorized',
+  'not-paired': 'hueNeedPair',
+  'link-button': 'hueLinkButton',
+};
+
+function errorMessage(result) {
+  return isEnglish() ? t(hueErrors[result.code] || 'hueError') : result.error;
+}
 
 export class HueUI {
   constructor() {
@@ -48,7 +63,7 @@ export class HueUI {
     this.blinkLed();
     // Fire-and-forget: a slow bridge must never delay the on-screen reaction.
     this.api.flash().then((r) => {
-      if (!r.ok) this.setStatus(`Mruganie nie wyszło: ${r.error}`, 'err');
+      if (!r.ok) this.setStatus(`${t('hueFlashError')} ${errorMessage(r)}`, 'err');
     });
   }
 
@@ -80,9 +95,12 @@ export class HueUI {
       this.blinkLed();
       const r = await this.api.flash({ force: true });
       el.test.disabled = false;
-      if (!r.ok) return this.setStatus(r.error, 'err');
-      if (r.data?.skipped === 'not-paired') return this.setStatus('Najpierw sparuj mostek.', 'err');
-      this.setStatus(`Zamrugano ${r.data?.flashed ?? 0} świateł i przywrócono ich stan.`, 'ok');
+      if (!r.ok) return this.setStatus(errorMessage(r), 'err');
+      if (r.data?.skipped === 'not-paired') return this.setStatus(t('hueNeedPair'), 'err');
+      const count = r.data?.flashed ?? 0;
+      this.setStatus(isEnglish()
+        ? `Lights flashed and restored (${count}).`
+        : `Światła zamrugały i wróciły do swojego stanu (${count}).`, 'ok');
     });
   }
 
@@ -91,6 +109,11 @@ export class HueUI {
     this.renderLights();
   }
   closeModal() { this.el.modal.classList.remove('open'); }
+
+  updateLanguage() {
+    if (this.config) this.applyConfig(this.config);
+    if (this.el.modal.classList.contains('open')) this.renderLights();
+  }
 
   // ---------- config ----------
   async refreshConfig() {
@@ -101,7 +124,7 @@ export class HueUI {
   async patch(p) {
     const r = await this.api.setConfig(p);
     if (r.ok) this.applyConfig(r.data);
-    else this.setStatus(r.error, 'err');
+    else this.setStatus(errorMessage(r), 'err');
     return r;
   }
 
@@ -115,19 +138,17 @@ export class HueUI {
     el.duration.value = c.durationMs;
     this.renderTiming();
     el.unpair.hidden = !c.paired;
-    el.pair.textContent = c.paired ? '✅ POŁĄCZONO Z HUE' : '🔗 POŁĄCZ Z HUE';
+    el.pair.textContent = t(c.paired ? 'hueConnected' : 'hueConnect');
     el.pair.classList.toggle('paired', c.paired);
     el.manual.hidden = c.paired;
     el.led.classList.toggle('paired', c.paired);
     el.led.classList.toggle('armed', c.paired && c.enabled);
     el.open.title = c.paired
-      ? `Philips Hue — ${c.enabled ? 'uzbrojone 🚨' : 'wyłączone'} (${c.bridgeIp})`
-      : 'Philips Hue — nie sparowano';
+      ? `Philips Hue — ${t(c.enabled ? 'hueArmed' : 'hueOff')} (${c.bridgeIp})`
+      : `Philips Hue — ${t('hueUnpaired')}`;
     if (!this.pairing) {
       this.setStatus(
-        c.paired
-          ? 'Mostek zapamiętany — nawet jak zmieni adres w sieci, apka sama go znajdzie.'
-          : 'Kliknij, a potem naciśnij przycisk na mostku. Apka sama znajdzie mostek w sieci.',
+        t(c.paired ? 'hueRemembered' : 'hueSetup'),
         c.paired ? 'ok' : '',
       );
     }
@@ -139,13 +160,13 @@ export class HueUI {
     const n = +el.flashes.value;
     const ms = +el.duration.value;
     el.flashesOut.textContent = n + '×';
-    el.durationOut.textContent = (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+    el.durationOut.textContent = formatNumber(ms / 1000, 1) + ' s';
     const avg = ms / n;
     el.pace.classList.toggle('err', avg < 250);
-    el.pace.textContent = avg < 250
-      ? `≈ ${Math.round(avg)} ms na mrugnięcie — za szybko, lampy mogą nie nadążyć. Daj więcej czasu albo mniej mrugnięć.`
-      : `≈ ${Math.round(avg)} ms na mrugnięcie. Pulsy przyspieszają jak alarm, przy kilku lampach grają w kontrfazie, `
-        + 'a na koniec wszystkie razem walą czerwienią i płynnie wracają do swojego stanu.';
+    const pace = formatNumber(Math.round(avg));
+    el.pace.textContent = isEnglish()
+      ? `≈ ${pace} ms per flash. ${t(avg < 250 ? 'hueTooFast' : 'huePace')}`
+      : `≈ ${pace} ms na mrugnięcie. ${t(avg < 250 ? 'hueTooFast' : 'huePace')}`;
   }
 
   setStatus(text, kind = '') {
@@ -172,14 +193,17 @@ export class HueUI {
     el.pair.disabled = el.pairIp.disabled = true;
     let tick;
     try {
-      this.setStatus('🔍 Szukam mostka w Twojej sieci…', 'wait');
+      this.setStatus(t('hueSearching'), 'wait');
       const found = await this.api.discover(manualIp ? { manualIp } : undefined);
       if (!found.ok) {
         if (!manualIp) el.manual.open = true;
-        return this.setStatus(found.error, 'err');
+        return this.setStatus(errorMessage(found), 'err');
       }
       const n = found.data.length;
-      this.setStatus(n > 1 ? `Widzę ${n} mostki — naciśnij przycisk na tym, którego chcesz użyć.` : `Znaleziono: ${found.data[0].name}.`, 'ok');
+      const foundLabel = isEnglish()
+        ? n > 1 ? `Found ${n} bridges. Press the button on the one you want.` : `Found ${found.data[0].name}.`
+        : n > 1 ? `Znalezione mostki: ${n}. Naciśnij przycisk na tym, którego chcesz użyć.` : `Znaleziono ${found.data[0].name}.`;
+      this.setStatus(foundLabel, 'ok');
 
       const deadline = Date.now() + PAIR_TIMEOUT_MS;
       const showLeft = () => { el.countdown.textContent = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); };
@@ -192,15 +216,18 @@ export class HueUI {
         if (r.ok) {
           // Pairing is a clear "I want this" — arm the red alert right away.
           await this.patch({ enabled: true });
-          this.setStatus(`Połączono z ${r.data.bridgeName || 'mostkiem Hue'}! 🎉 Mruganie uzbrojone.`, 'ok');
+          const name = r.data.bridgeName || t('hueBridge');
+          this.setStatus(isEnglish()
+            ? `Connected to ${name}! 🎉 Red alert armed.`
+            : `Połączono z ${name}! 🎉 Mruganie uzbrojone.`, 'ok');
           el.manual.open = false;
           this.renderLights();
           return;
         }
-        if (r.code !== 'link-button') return this.setStatus(r.error, 'err');
+        if (r.code !== 'link-button') return this.setStatus(errorMessage(r), 'err');
         await new Promise((res) => setTimeout(res, PAIR_POLL_MS));
       }
-      this.setStatus('Nie wciśnięto przycisku na mostku w ciągu 30 s. Kliknij „Połącz" jeszcze raz.', 'err');
+      this.setStatus(t('hueTimedOut'), 'err');
     } finally {
       clearInterval(tick);
       el.press.hidden = true;
@@ -212,25 +239,25 @@ export class HueUI {
   // ---------- lights ----------
   async renderLights() {
     const box = this.el.lights;
+    const hint = document.createElement('span');
+    hint.className = 'hint';
+    box.replaceChildren(hint);
     if (!this.config?.paired) {
-      box.innerHTML = '<span class="hint">Sparuj mostek, żeby zobaczyć światła.</span>';
+      hint.textContent = t('pairFirst');
       return;
     }
-    box.innerHTML = '<span class="hint">Wczytuję światła…</span>';
+    hint.textContent = t('hueLoadingLights');
     const r = await this.api.lights();
+    if (hint.parentNode !== box) return;
     if (!r.ok) {
-      box.innerHTML = '';
-      const msg = document.createElement('span');
-      msg.className = 'hint';
-      msg.textContent = r.error;
-      box.append(msg);
+      hint.textContent = errorMessage(r);
       return;
     }
-    box.innerHTML = '';
     if (!r.data.length) {
-      box.innerHTML = '<span class="hint">Mostek nie ma żadnych świateł.</span>';
+      hint.textContent = t('hueNoLights');
       return;
     }
+    hint.remove();
     for (const l of r.data) {
       const row = document.createElement('label');
       row.className = 'check' + (l.reachable ? '' : ' off');
@@ -243,7 +270,7 @@ export class HueUI {
       name.textContent = l.name;
       const meta = document.createElement('span');
       meta.className = 'meta';
-      meta.textContent = (l.color ? '🎨 kolor' : '⚪ biała') + (l.reachable ? '' : ' · offline');
+      meta.textContent = t(l.color ? 'hueColor' : 'hueWhite') + (l.reachable ? '' : ' · offline');
       row.append(cb, name, meta);
       box.append(row);
     }

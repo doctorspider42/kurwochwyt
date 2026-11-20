@@ -12,7 +12,7 @@
     "fix-7za": "powershell -ExecutionPolicy Bypass -File scripts/fix-7za.ps1",
     "icon": "node scripts/make-icon.js",
     "dist": "npm run icon && npm run build:renderer && electron-builder --win portable",
-    "test": "node --test test/"
+    "test": "node --test"
   },
   "build": {
     "appId": "com.doctorspider42.kurwochwyt",

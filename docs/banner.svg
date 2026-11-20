@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="340" viewBox="0 0 1280 340" role="img" aria-labelledby="title">
+  <title id="title">Kurwochwyt</title>
+  <defs>
+    <linearGradient id="neon">
+      <stop stop-color="#66fff0"/>
+      <stop offset=".52" stop-color="#bc91ff"/>
+      <stop offset="1" stop-color="#ff548f"/>
+    </linearGradient>
+    <linearGradient id="bg" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#0a0718"/>
+      <stop offset="1" stop-color="#170b30"/>
+    </linearGradient>
+    <radialGradient id="nebula">
+      <stop stop-color="#6d34b7" stop-opacity=".54"/>
+      <stop offset="1" stop-color="#6d34b7" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0V28" fill="none" stroke="#c3a4fb" opacity=".10"/>
+    </pattern>
+    <clipPath id="edge"><rect x="1" y="1" width="1278" height="338" rx="26"/></clipPath>
+    <filter id="glow" x="-50%" y="-100%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="8" result="halo"/>
+      <feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g clip-path="url(#edge)">
+    <rect width="1280" height="340" fill="url(#bg)"/>
+    <ellipse cx="1010" cy="166" rx="410" ry="275" fill="url(#nebula)"/>
+    <rect width="1280" height="340" fill="url(#grid)"/>
+    <path d="M0 268H117l28-24 28 24h166l24-22 24 22h52l12-11 10 11h48l20-28 17 34 20-13 16 7h62l16-16 18 16h89l16-29 17 29h139l52-35 55 35h217"
+          fill="none" stroke="#b07eff" stroke-opacity=".3" stroke-width="2"/>
+    <path d="M0 269H1280" stroke="#9beadb" stroke-opacity=".2" stroke-dasharray="2 10"/>
+    <g fill="#f0d9ff">
+      <circle cx="90" cy="48" r="2"/><circle cx="548" cy="39" r="1.5"/><circle cx="748" cy="63" r="2.5"/>
+      <circle cx="894" cy="45" r="1.5"/><circle cx="1188" cy="70" r="2"/><circle cx="1229" cy="193" r="2.5"/>
+      <circle cx="816" cy="239" r="2"/><circle cx="1134" cy="288" r="2"/><circle cx="621" cy="312" r="1.5"/>
+    </g>
+    <text x="74" y="103" fill="#b9a7d8" font-family="ui-monospace,Consolas,monospace" font-size="19" letter-spacing="5">PL / EN  ·  VOSK  ·  OFFLINE</text>
+    <text x="69" y="217" fill="url(#neon)" font-family="Arial Black,Arial,sans-serif"
+          font-weight="900" font-size="91" letter-spacing="-2">KURWOCHWYT</text>
+    <g transform="translate(1035 165)">
+      <g fill="none" stroke="#ab7eff">
+        <circle r="137" opacity=".23"/><circle r="115" opacity=".46" stroke-dasharray="2 7"/>
+        <circle r="93" opacity=".36"/>
+        <path d="M-151 0h43m216 0h43M0-147v29m0 236v29" opacity=".7"/>
+        <path d="M-80-80l-20-20M80 80l20 20M-80 80l-20 20M80-80l20-20" opacity=".4"/>
+      </g>
+      <path d="M-72-45h144a15 15 0 0 1 15 15v59a15 15 0 0 1-15 15H-2l-26 23V44h-44a15 15 0 0 1-15-15v-59a15 15 0 0 1 15-15Z"
+            fill="#140a2a" stroke="url(#neon)" stroke-width="4" filter="url(#glow)"/>
+      <text x="0" y="17" text-anchor="middle" fill="#fff1ff" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="47">@#$%!</text>
+    </g>
+    <g fill="#8a6cb6"><circle cx="76" cy="300" r="3"/><circle cx="89" cy="300" r="3"/><circle cx="102" cy="300" r="3"/></g>
+  </g>
+  <rect x="1" y="1" width="1278" height="338" rx="26" fill="none" stroke="#784bab" stroke-width="2"/>
+</svg>

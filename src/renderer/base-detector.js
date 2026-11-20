@@ -19,7 +19,7 @@ export const DEFAULT_STEMS = [
 export class BaseDetector extends EventTarget {
   constructor() {
     super();
-    // Matching config. Detection is stem-based on full Polish recognition:
+    // Detection is stem-based on full speech recognition:
     // each recognized token is matched by "contains a trigger stem".
     this.stems = [...DEFAULT_STEMS];
     this.cooldownMs = 700;
@@ -28,10 +28,7 @@ export class BaseDetector extends EventTarget {
     this.sampleRate = 16000;
     this._lastHit = new Map();
     this._firedInUtterance = new Set();
-    this._ready = false;
   }
-
-  get ready() { return this._ready; }
 
   // --- config setters (UI-driven) ---
   setStems(stems) { this.stems = stems.map((s) => s.trim().toLowerCase()).filter(Boolean); }

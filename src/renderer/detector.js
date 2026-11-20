@@ -1,11 +1,10 @@
-import { createModel } from 'vosk-browser';
-import { BaseDetector, DEFAULT_STEMS } from './base-detector.js';
+import { Model } from 'vosk-browser';
+import { BaseDetector } from './base-detector.js';
 
-// Re-export so existing imports keep working.
-export { DEFAULT_STEMS };
+const MODEL_LOAD_TIMEOUT_MS = 60_000;
 
 // Vosk engine: Kaldi compiled to WASM, fully offline, streaming. Does full
-// Polish recognition; recognized words are matched by trigger stems. Partials
+// speech recognition; recognized words are matched by trigger stems. Partials
 // stream live (no confidence); finals carry per-word confidence.
 export class Detector extends BaseDetector {
   constructor() {
@@ -20,14 +19,26 @@ export class Detector extends BaseDetector {
     // worker (same origin) without touching the filesystem or webSecurity.
     const blob = new Blob([archiveBytes], { type: 'application/gzip' });
     const url = URL.createObjectURL(blob);
+    const listeners = new AbortController();
 
-    this.emit('status', { state: 'loading', message: 'Ładowanie modelu Vosk…' });
-    this.model = await createModel(url);
-    URL.revokeObjectURL(url);
-
+    try {
+      this.model = new Model(url);
+      await new Promise((resolve, reject) => {
+        const options = { signal: listeners.signal };
+        this.model.addEventListener('load', ({ detail }) => {
+          if (detail.result) resolve();
+          else reject(new Error('Vosk rejected the model archive'));
+        }, options);
+        this.model.addEventListener('error', ({ detail }) => reject(new Error(detail.error)), options);
+        AbortSignal.timeout(MODEL_LOAD_TIMEOUT_MS).addEventListener('abort', () => {
+          reject(new Error('Vosk model loading timed out'));
+        }, options);
+      });
+    } finally {
+      listeners.abort();
+      URL.revokeObjectURL(url);
+    }
     this._buildRecognizer();
-    this._ready = true;
-    this.emit('status', { state: 'ready', message: 'Vosk gotowy' });
   }
 
   setSampleRate(sr) {
@@ -41,18 +52,21 @@ export class Detector extends BaseDetector {
     if (this.recognizer) {
       try { this.recognizer.remove(); } catch { /* ignore */ }
     }
-    this.recognizer = new this.model.KaldiRecognizer(this.sampleRate);
-    this.recognizer.setWords(true);
+    const recognizer = new this.model.KaldiRecognizer(this.sampleRate);
+    this.recognizer = recognizer;
+    recognizer.setWords(true);
 
     // Partials stream live (no confidence). Finals arrive after a short silence
     // and carry per-word confidence. instant mode fires on partials; accurate
     // mode fires only on finals with the confidence gate.
-    this.recognizer.on('partialresult', (msg) => {
+    recognizer.on('partialresult', (msg) => {
+      if (this.recognizer !== recognizer) return;
       const text = msg?.result?.partial || '';
       this.emit('partial', { text });
       if (this.instant) this._scanText(text, false);
     });
-    this.recognizer.on('result', (msg) => {
+    recognizer.on('result', (msg) => {
+      if (this.recognizer !== recognizer) return;
       const text = msg?.result?.text || '';
       this.emit('partial', { text });
       const words = (msg && msg.result && msg.result.result) || [];
@@ -75,7 +89,8 @@ export class Detector extends BaseDetector {
   }
 
   dispose() {
-    try { this.recognizer && this.recognizer.remove(); } catch { /* ignore */ }
+    this.model?.terminate();
     this.recognizer = null;
+    this.model = null;
   }
 }

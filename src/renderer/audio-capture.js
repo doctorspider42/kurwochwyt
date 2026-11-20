@@ -62,7 +62,7 @@ export class AudioCapture extends EventTarget {
     const devices = await navigator.mediaDevices.enumerateDevices();
     return devices
       .filter((d) => d.kind === 'audioinput')
-      .map((d) => ({ deviceId: d.deviceId, label: d.label || 'Mikrofon' }));
+      .map((d) => ({ deviceId: d.deviceId, label: d.label }));
   }
 
   applySettings(partial) {

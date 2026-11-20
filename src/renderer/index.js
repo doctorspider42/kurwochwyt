@@ -1,4 +1,6 @@
-import { Detector, DEFAULT_STEMS } from './detector.js';
+import { Detector } from './detector.js';
+import { DEFAULT_STEMS } from './base-detector.js';
+import { formatNumber, isEnglish, setLanguage, t } from './i18n.js';
 import { AudioCapture } from './audio-capture.js';
 import { Buzzer } from './buzz.js';
 import { Cosmos } from './visuals/cosmos.js';
@@ -9,6 +11,7 @@ import { HueUI } from './hue-ui.js';
 const $ = (id) => document.getElementById(id);
 
 const ui = {
+  language: $('language'),
   statusDot: $('status-dot'),
   statusText: $('status-text'),
   bootMsg: $('boot-msg'),
@@ -55,13 +58,17 @@ const cosmos = new Cosmos($('cosmos'));
 const fireworks = new Fireworks($('fx'));
 
 // --- core
-// Single engine: Vosk (offline, streaming, CPU). The mic audio feeds it
-// directly. `eachDetector` is kept as a thin helper so config wiring reads
-// uniformly even though there is now only one detector.
-const vosk = new Detector();
-const detectors = [vosk];
-let activeDetector = vosk;
-const eachDetector = (fn) => detectors.forEach(fn);
+let language = localStorage.getItem('language') === 'en' ? 'en' : 'pl';
+const triggers = {
+  pl: DEFAULT_STEMS.join(', '),
+  en: 'fuck, shit, bitch, asshole, goddamn, bastard',
+};
+const triggerDrafts = { ...triggers };
+let detector = null;
+
+setLanguage(language);
+ui.language.value = language;
+ui.triggers.value = triggerDrafts[language];
 
 const audio = new AudioCapture();
 const buzzer = new Buzzer();
@@ -80,11 +87,11 @@ let lastSwearAt = performance.now();   // "clean since" timer baseline
 let totalWords = 0;     // all recognized words since launch
 let totalSwears = 0;    // swear words among them
 const REG_TIERS = [
-  { min: 0,  name: 'WYSOKI',     color: '#2cffe1' }, // < 1%  — czysto, kulturalnie
-  { min: 1,  name: 'KULTURALNY', color: '#7cff6b' }, // 1–3%
-  { min: 3,  name: 'SWOBODNY',   color: '#ffd23c' }, // 3–7%
-  { min: 7,  name: 'PODWÓRKOWY', color: '#ff9a3c' }, // 7–15%
-  { min: 15, name: 'RYNSZTOK',   color: '#ff2c4d' }, // ≥ 15% — dno, czysty rynsztok
+  { min: 0,  name: 'tier0',     color: '#2cffe1' }, // < 1%  — czysto, kulturalnie
+  { min: 1,  name: 'tier1', color: '#7cff6b' }, // 1–3%
+  { min: 3,  name: 'tier2',   color: '#ffd23c' }, // 3–7%
+  { min: 7,  name: 'tier3', color: '#ff9a3c' }, // 7–15%
+  { min: 15, name: 'tier4',   color: '#ff2c4d' }, // ≥ 15% — dno, czysty rynsztok
 ];
 const REG_FULL_PCT = 20;               // % of swears that fills the bar to 100%
 
@@ -95,13 +102,13 @@ function updateRegister() {
   let tier = REG_TIERS[0];
   for (const t of REG_TIERS) if (pct >= t.min) tier = t;
 
-  ui.registerTier.textContent = tier.name;
+  ui.registerTier.textContent = t(tier.name);
   ui.registerTier.style.color = tier.color;
   ui.registerTier.style.textShadow = `0 0 18px ${tier.color}`;
-  ui.registerPct.textContent = pct.toFixed(1).replace('.', ',');
-  ui.registerUkurw.textContent = Math.round(ukurw).toLocaleString('pl-PL');
-  ui.registerSwears.textContent = totalSwears.toLocaleString('pl-PL');
-  ui.registerTotal.textContent = totalWords.toLocaleString('pl-PL');
+  ui.registerPct.textContent = formatNumber(pct, 1);
+  ui.registerUkurw.textContent = formatNumber(Math.round(ukurw));
+  ui.registerSwears.textContent = formatNumber(totalSwears);
+  ui.registerTotal.textContent = formatNumber(totalWords);
   ui.registerFill.style.width = Math.min(100, (pct / REG_FULL_PCT) * 100) + '%';
   ui.registerFill.style.background = tier.color;
 }
@@ -127,7 +134,7 @@ function setStatus(state, text) {
 function reactToSwear(word, conf) {
   swearCount++;
   lastSwearAt = performance.now();    // reset the "clean since" timer
-  ui.count.textContent = swearCount;
+  ui.count.textContent = formatNumber(swearCount);
   ui.lastWord.textContent =
     word + (typeof conf === 'number' ? ` (${Math.round(conf * 100)}%)` : '');
 
@@ -161,22 +168,8 @@ function wireDetector(d) {
     totalSwears += e.detail.swears;
     updateRegister();
   });
-  d.addEventListener('status', (e) => {
-    const { state, message } = e.detail;
-    if (state === 'loading') setStatus('loading', message);
-    if (state === 'error') {
-      setStatus('', message);
-      ui.bootMsg.textContent = message;
-    }
-    if (state === 'ready') {
-      setStatus(audio.running ? 'live' : 'ready', audio.running ? 'NASŁUCH AKTYWNY 👂' : 'Gotowy — kliknij START');
-      ui.bootMsg.textContent = message + ' — nasłuch ' + (audio.running ? 'aktywny.' : 'wyłączony.');
-      ui.toggle.disabled = false;
-    }
-  });
 }
-eachDetector(wireDetector);
-updateRegister();   // render the meter's initial "WYSOKI / 0%" state
+updateRegister();
 
 // ---------- dial (level meter) ----------
 const dctx = ui.dial.getContext('2d');
@@ -216,44 +209,48 @@ function drawDial() {
   dctx.fillText(Math.round(level * 100) + '%', cx, cy - 6);
   dctx.font = '10px Segoe UI';
   dctx.fillStyle = '#8d83b8';
-  dctx.fillText('INPUT', cx, cy + 20);
+  dctx.fillText(t('input'), cx, cy + 20);
 
   requestAnimationFrame(drawDial);
 }
 drawDial();
 
 // ---------- controls ----------
-ui.toggle.disabled = true;
-
-// Trigger list — the textarea holds stems (contains-match against full Polish
-// recognition). Seed it with the defaults.
-ui.triggers.value = DEFAULT_STEMS.join(', ');
-
-function applyTriggers() {
-  const list = ui.triggers.value.split(/[,\n]/).map((w) => w.trim()).filter(Boolean);
-  eachDetector((d) => d.setStems(list));
-  ui.bootMsg.textContent = `Wyzwalacze zaktualizowane (${list.length}).`;
+function parseTriggers(value) {
+  return value.split(/[,\n]/).map((word) => word.trim()).filter(Boolean);
 }
 
-ui.applyTriggers.addEventListener('click', applyTriggers);
+ui.applyTriggers.addEventListener('click', () => {
+  triggers[language] = ui.triggers.value;
+  const list = parseTriggers(triggers[language]);
+  detector?.setStems(list);
+  ui.bootMsg.textContent = isEnglish()
+    ? `Triggers updated (${list.length}).`
+    : `Wyzwalacze zaktualizowane (${list.length}).`;
+});
+
+function updateListeningButton() {
+  ui.toggle.textContent = t(audio.running ? 'stop' : 'start');
+  ui.toggle.classList.toggle('live', audio.running);
+}
 
 ui.toggle.addEventListener('click', async () => {
-  await buzzer.resume();            // unlock audio on user gesture
-  if (audio.running) {
-    await audio.stop();
-    ui.toggle.textContent = '▶ START NASŁUCHU';
-    ui.toggle.classList.remove('live');
-    setStatus('ready', 'Zatrzymano');
-  } else {
-    try {
-      await audio.start((samples, sr) => activeDetector.accept(samples, sr));
-      eachDetector((d) => d.setSampleRate(audio.sampleRate));
-      ui.toggle.textContent = '■ STOP';
-      ui.toggle.classList.add('live');
-      setStatus('live', 'NASŁUCH AKTYWNY 👂');
-    } catch (err) {
-      setStatus('', 'Błąd mikrofonu: ' + err.message);
+  ui.toggle.disabled = ui.language.disabled = true;
+  try {
+    await buzzer.resume();
+    if (audio.running) {
+      await audio.stop();
+      setStatus('ready', t('stopped'));
+    } else {
+      await audio.start((samples, sr) => detector.accept(samples, sr));
+      detector.setSampleRate(audio.sampleRate);
+      setStatus('live', t('listening'));
     }
+  } catch (err) {
+    setStatus('', `${t('micError')} ${err.message}`);
+  } finally {
+    updateListeningButton();
+    ui.toggle.disabled = ui.language.disabled = false;
   }
 });
 
@@ -265,16 +262,15 @@ ui.test.addEventListener('click', async () => {
 ui.threshold.addEventListener('input', () => {
   const v = +ui.threshold.value;
   ui.thresholdOut.textContent = Math.round(v * 100) + '%';
-  eachDetector((d) => d.setMatchThreshold(v));
+  detector?.setMatchThreshold(v);
 });
 
-ui.instant.checked = vosk.instant;
-ui.instant.addEventListener('change', () => eachDetector((d) => d.setInstant(ui.instant.checked)));
+ui.instant.addEventListener('change', () => detector?.setInstant(ui.instant.checked));
 
 ui.cooldown.addEventListener('input', () => {
   const ms = +ui.cooldown.value;
   ui.cooldownOut.textContent = ms + ' ms';
-  eachDetector((d) => d.setCooldown(ms));
+  detector?.setCooldown(ms);
 });
 
 ui.volume.addEventListener('input', () => {
@@ -295,9 +291,10 @@ async function populateDevices() {
       devices = await audio.listDevices();
     } catch { /* user denied — keep generic labels */ }
   }
-  ui.setDevice.innerHTML =
-    '<option value="">Domyślny systemowy</option>' +
-    devices.map((d) => `<option value="${d.deviceId}">${d.label}</option>`).join('');
+  ui.setDevice.replaceChildren(
+    new Option(t('defaultDevice'), ''),
+    ...devices.map((d) => new Option(d.label || t('microphone'), d.deviceId)),
+  );
   ui.setDevice.value = audio.settings.deviceId;
 }
 
@@ -318,7 +315,7 @@ ui.refreshDevices.addEventListener('click', populateDevices);
 
 ui.micGain.addEventListener('input', () => {
   const v = +ui.micGain.value;
-  ui.micGainOut.textContent = v.toFixed(2) + '×';
+  ui.micGainOut.textContent = formatNumber(v, 2) + '×';
   audio.setGain(v);           // live, no restart
 });
 
@@ -333,9 +330,10 @@ async function applyAudioConstraints() {
   if (audio.running) {
     try {
       await audio.restart();
-      eachDetector((d) => d.setSampleRate(audio.sampleRate));
+      detector?.setSampleRate(audio.sampleRate);
     } catch (err) {
-      setStatus('', 'Błąd zmiany audio: ' + err.message);
+      updateListeningButton();
+      setStatus('', `${t('audioError')} ${err.message}`);
     }
   }
 }
@@ -347,20 +345,53 @@ ui.setEc.addEventListener('change', applyAudioConstraints);
 // Reflect the initial AGC state (main screen control).
 ui.micAgc.checked = audio.settings.autoGainControl;
 
-// ---------- boot: load the Vosk model (offline engine) ----------
-(async function boot() {
+// Keep the current recognizer fed until the replacement is ready.
+async function loadLanguage(nextLanguage) {
+  ui.language.disabled = ui.toggle.disabled = true;
+  setStatus('loading', t('loadingModel'));
+  ui.bootMsg.textContent = t('loadingModel');
+  const next = new Detector();
   try {
-    setStatus('loading', 'Ładowanie modelu…');
-    const bytes = await window.sd.readModel();
-    // sampleRate must match what the AudioContext will produce; create a temp
-    // context to read the device rate before building the recognizer.
+    const bytes = await window.sd.readModel(nextLanguage);
     const probe = new AudioContext();
-    const sr = probe.sampleRate;
+    const sampleRate = probe.sampleRate;
     await probe.close();
-    await vosk.load(bytes, sr);
+    await next.load(bytes, sampleRate);
+    if (audio.running) next.setSampleRate(audio.sampleRate);
   } catch (err) {
+    next.dispose();
     console.error(err);
-    setStatus('', 'Błąd ładowania modelu: ' + err.message);
-    ui.bootMsg.textContent = 'Nie udało się załadować modelu. Sprawdź model/model.tar.gz';
+    setStatus('', t('modelError'));
+    ui.bootMsg.textContent = t('modelError');
+    ui.language.value = language;
+    ui.language.disabled = false;
+    ui.toggle.disabled = !detector;
+    return;
   }
-})();
+
+  next.setStems(parseTriggers(triggers[nextLanguage]));
+  next.setMatchThreshold(+ui.threshold.value);
+  next.setInstant(ui.instant.checked);
+  next.setCooldown(+ui.cooldown.value);
+  wireDetector(next);
+  detector?.dispose();
+  detector = next;
+
+  triggerDrafts[language] = ui.triggers.value;
+  language = nextLanguage;
+  localStorage.setItem('language', language);
+  setLanguage(language);
+  ui.triggers.value = triggerDrafts[language];
+  ui.partial.textContent = ui.lastWord.textContent = ui.rejectedWord.textContent = '—';
+  ui.count.textContent = formatNumber(swearCount);
+  ui.micGainOut.textContent = formatNumber(+ui.micGain.value, 2) + '×';
+  updateRegister();
+  updateListeningButton();
+  hue.updateLanguage();
+  setStatus(audio.running ? 'live' : 'ready', t(audio.running ? 'listening' : 'ready'));
+  ui.bootMsg.textContent = t('modelReady');
+  ui.language.disabled = ui.toggle.disabled = false;
+}
+
+ui.language.addEventListener('change', () => loadLanguage(ui.language.value));
+loadLanguage(language);

@@ -288,6 +288,16 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* ---------- topbar right + icon button ---------- */
 .topbar-right { display: flex; align-items: center; gap: 12px; }
+.language {
+  width: auto;
+  padding: 7px 8px;
+  border: 1px solid rgba(176,107,255,0.5);
+  border-radius: 8px;
+  background: #140a2b;
+  color: #e9e3ff;
+  font: inherit;
+}
+.language:focus-visible { outline: 2px solid #2cffe1; }
 .icon-btn {
   width: 40px; height: 40px;
   border-radius: 12px;

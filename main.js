@@ -49,14 +49,16 @@ function createWindow() {
 // Hand the raw model archive bytes to the renderer, which wraps them in a
 // blob: URL for vosk-browser. Keeping file IO in the main process avoids
 // enabling node integration in the renderer.
-ipcMain.handle('read-model', async () => {
+ipcMain.handle('read-model', async (_event, language = 'pl') => {
+  if (language !== 'pl' && language !== 'en') throw new Error('Unsupported language');
+  const archive = language === 'en' ? 'model-en.tar.gz' : 'model.tar.gz';
   const candidates = [
-    resourcePath('model', 'model.tar.gz'),
-    path.join(process.resourcesPath || '', 'model', 'model.tar.gz'),
+    resourcePath('model', archive),
+    path.join(process.resourcesPath || '', 'model', archive),
   ];
   const found = candidates.find((p) => p && fs.existsSync(p));
   if (!found) {
-    throw new Error('Model archive not found. Expected model/model.tar.gz');
+    throw new Error(`Model archive not found: ${archive}`);
   }
   const buf = await fs.promises.readFile(found);
   // Return an ArrayBuffer slice (transferable across the IPC boundary).

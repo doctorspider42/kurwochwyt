@@ -2,8 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 // Minimal, audited surface exposed to the renderer.
 contextBridge.exposeInMainWorld('sd', {
-  // Returns the raw bytes of the vosk model archive (model.tar.gz).
-  readModel: () => ipcRenderer.invoke('read-model'),
+  // Returns the raw bytes of the selected Vosk model archive.
+  readModel: (language) => ipcRenderer.invoke('read-model', language),
 
   // Philips Hue — every call resolves to { ok, data } or { ok:false, error, code }.
   hue: {
